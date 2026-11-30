@@ -11,6 +11,7 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_typography.dart';
 import '../../theme/theme_tokens.dart';
 import '../educador/dialogo_convidar_aluno.dart';
+import '../educador/cref_models.dart';
 import '../educador/educador_comandos.dart';
 import '../educador/educador_models.dart';
 import '../educador/educador_repository.dart';
@@ -376,6 +377,29 @@ class _SecaoEducador extends ConsumerWidget {
     final travado = ehEducador && exigeCref && !(cref?.habilitado ?? false);
     void abrirCref() => context.push(Rotas.registroCref, extra: travado);
 
+    // O toque não decide pelo que ainda está carregando (a API pode demorar a
+    // acordar): espera a situação do CREF. Se ela falhar, segue o caminho
+    // antigo; o servidor continua barrando e a tela de alunos leva ao CREF.
+    Future<SituacaoCref?> situacao() async {
+      try {
+        return await ref.read(situacaoCrefProvider.future);
+      } catch (_) {
+        return null;
+      }
+    }
+
+    Future<void> tocarEducador(VoidCallback seguir) async {
+      final s = await situacao();
+      if (!context.mounted) return;
+      final trava = ehEducador && (s?.verificacaoExigida ?? false) && !(s?.habilitado ?? false);
+      final exige = s?.verificacaoExigida ?? false;
+      if (trava || (!ehEducador && exige)) {
+        context.push(Rotas.registroCref, extra: trava);
+      } else {
+        seguir();
+      }
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -389,7 +413,7 @@ class _SecaoEducador extends ConsumerWidget {
             subtitulo: exigeCref
                 ? 'Confirme seu registro no CREF e acompanhe seus alunos.'
                 : 'Convide alunos e acompanhe os treinos deles.',
-            aoTocar: exigeCref ? abrirCref : () => _ativar(context, ref),
+            aoTocar: () => tocarEducador(() => _ativar(context, ref)),
           )
         else ...[
           if (travado) ...[
@@ -406,14 +430,14 @@ class _SecaoEducador extends ConsumerWidget {
             icone: LucideIcons.users,
             titulo: 'Meus alunos',
             subtitulo: 'Veja e convide seus alunos.',
-            aoTocar: travado ? abrirCref : () => context.push(Rotas.alunos),
+            aoTocar: () => tocarEducador(() => context.push(Rotas.alunos)),
           ),
           const SizedBox(height: AppSpacing.x8),
           _LinhaAcao(
             icone: LucideIcons.userPlus,
             titulo: 'Convidar aluno',
             subtitulo: 'Envie um convite por e-mail.',
-            aoTocar: travado ? abrirCref : () => _convidar(context, ref),
+            aoTocar: () => tocarEducador(() => _convidar(context, ref)),
           ),
           if (exigeCref && !travado) ...[
             const SizedBox(height: AppSpacing.x8),

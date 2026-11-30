@@ -7,6 +7,8 @@ import 'package:diario_treino/core/tema/tema_controller.dart';
 import 'package:diario_treino/features/auth/perfil_api.dart';
 import 'package:diario_treino/features/auth/perfil_screen.dart';
 import 'package:diario_treino/features/educador/cref_models.dart';
+import 'package:diario_treino/features/educador/alunos_screen.dart';
+import 'package:diario_treino/features/educador/educador_models.dart';
 import 'package:diario_treino/features/educador/educador_repository.dart';
 import 'package:diario_treino/features/educador/registro_cref_screen.dart';
 import 'package:diario_treino/features/medidas/compartilhamento_repository.dart';
@@ -45,9 +47,24 @@ class _RepoCref extends EducadorRepository {
   EducadorException? erro;
   final pedidos = <(String, String, int, String)>[];
 
+  /// Segura a resposta da situação do CREF (a API acordando devagar).
+  Completer<void>? segurarSituacao;
+
   @override
-  Future<SituacaoCref> obterSituacaoCref() async =>
-      SituacaoCref(verificacaoExigida: true, registro: registro);
+  Future<SituacaoCref> obterSituacaoCref() async {
+    await segurarSituacao?.future;
+    return SituacaoCref(verificacaoExigida: true, registro: registro);
+  }
+
+  @override
+  Future<List<AlunoVinculado>> listarAlunos() async => throw DioException(
+        requestOptions: RequestOptions(path: '/alunos'),
+        response: Response(
+          requestOptions: RequestOptions(path: '/alunos'),
+          statusCode: 403,
+          data: {'type': 'educador-nao-habilitado'},
+        ),
+      );
 
   @override
   Future<ResultadoVerificacaoCref> declararCref({
@@ -396,5 +413,56 @@ void main() {
     await tester.tap(find.text('Meus alunos'));
     await tester.pumpAndSettle();
     expect(find.text('LISTA DE ALUNOS'), findsOneWidget);
+  });
+
+  // ---- Correção: educador travado chegava em "Meus alunos" com erro ----
+
+  testWidgets('Perfil: com a situação do CREF ainda carregando, "Meus alunos" espera e abre o CREF',
+      (tester) async {
+    final repo = _RepoCref(educador: true)..segurarSituacao = Completer<void>();
+    await _abrirPerfil(tester, repo);
+
+    await tester.tap(find.text('Meus alunos'));
+    await tester.pump();
+    expect(find.text('LISTA DE ALUNOS'), findsNothing);
+
+    repo.segurarSituacao!.complete();
+    await tester.pumpAndSettle();
+    expect(find.byType(RegistroCrefScreen), findsOneWidget);
+    expect(find.text('Para continuar acompanhando alunos, confirme seu registro no CREF.'), findsOneWidget);
+  });
+
+  testWidgets('Meus alunos: o 403 do educador sem registro leva ao CREF, não ao erro genérico',
+      (tester) async {
+    _tela(tester);
+    final router = GoRouter(
+      initialLocation: Rotas.alunos,
+      routes: [
+        GoRoute(path: Rotas.alunos, builder: (_, __) => const AlunosScreen()),
+        GoRoute(path: Rotas.registroCref, builder: (_, s) => RegistroCrefScreen(travado: s.extra == true)),
+      ],
+    );
+    await tester.pumpWidget(ProviderScope(
+      overrides: [educadorRepositoryProvider.overrideWithValue(_RepoCref(educador: true)), _seletor()],
+      child: MaterialApp.router(theme: AppTheme.claro, routerConfig: router),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Não foi possível carregar seus alunos.'), findsNothing);
+    expect(find.text('Confirme seu registro no CREF'), findsOneWidget);
+    await tester.tap(find.text('Confirmar registro'));
+    await tester.pumpAndSettle();
+    expect(find.byType(RegistroCrefScreen), findsOneWidget);
+  });
+
+  test('reconhece o 403 do educador travado', () {
+    DioException dio(int status, Object? dados) => DioException(
+          requestOptions: RequestOptions(path: '/x'),
+          response: Response(requestOptions: RequestOptions(path: '/x'), statusCode: status, data: dados),
+        );
+    expect(erroEducadorTravado(dio(403, {'type': 'educador-nao-habilitado'})), isTrue);
+    expect(erroEducadorTravado(dio(403, {'type': 'acao-nao-permitida'})), isFalse);
+    expect(erroEducadorTravado(dio(500, null)), isFalse);
+    expect(erroEducadorTravado(const EducadorException('Confirme seu registro no CREF para continuar.')), isTrue);
   });
 }

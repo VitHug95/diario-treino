@@ -221,7 +221,7 @@ As PBIs 57 a 72 não mudaram o esquema; a PBI-77 trouxe a migration de reparo
 
 ## 7. Testes e CI
 
-- **Front (widget):** 628 testes em `app/test/` (rodam no `flutter test`,
+- **Front (widget):** 631 testes em `app/test/` (rodam no `flutter test`,
   headless, com as bordas fakeadas; backend: 197 unitários e 315 de integração), incluindo o fluxo de registro com o app inteiro,
   o teste de um `ProviderScope` só para a invalidação e o teste de arquitetura.
 - **E2E (PBI-26):** `app/integration_test/fluxo_pbi26_test.dart` — dirige a árvore de
