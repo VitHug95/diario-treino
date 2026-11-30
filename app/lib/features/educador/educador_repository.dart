@@ -290,6 +290,14 @@ final educadoresDoAlunoProvider =
   (ref) => ref.watch(educadorRepositoryProvider).listarEducadores(),
 );
 
+/// Verdadeiro se o erro é o 403 do educador sem registro do CREF (PBI-106).
+bool erroEducadorTravado(Object erro) {
+  if (erro is EducadorException) return erro.mensagem == 'Confirme seu registro no CREF para continuar.';
+  if (erro is! DioException || erro.response?.statusCode != 403) return false;
+  final dados = erro.response?.data;
+  return dados is Map && dados['type'] == 'educador-nao-habilitado';
+}
+
 /// Situação do CREF do usuário logado (PBI-106): o Perfil decide por ela se o
 /// "Ativar modo educador" abre a verificação e se o educador está travado.
 final situacaoCrefProvider = FutureProvider.autoDispose<SituacaoCref>(

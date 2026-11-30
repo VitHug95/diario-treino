@@ -43,10 +43,23 @@ class AlunosScreen extends ConsumerWidget {
       body: SafeArea(
         child: alunosAsync.when(
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (_, __) => EstadoErro(
-            mensagem: 'Não foi possível carregar seus alunos.',
-            aoTentar: () => tentarDeNovo(ref, [alunosProvider]),
-          ),
+          // Educador sem o registro do CREF (PBI-106): em vez do erro
+          // genérico, o caminho para confirmar. Os alunos continuam lá.
+          error: (erro, __) => erroEducadorTravado(erro)
+              ? EstadoVazio(
+                  icone: LucideIcons.shieldAlert,
+                  titulo: 'Confirme seu registro no CREF',
+                  texto: 'Para continuar acompanhando alunos, envie o seu registro. '
+                      'Seus alunos e os dados deles continuam aqui.',
+                  acao: FilledButton(
+                    onPressed: () => context.push(Rotas.registroCref, extra: true),
+                    child: const Text('Confirmar registro'),
+                  ),
+                )
+              : EstadoErro(
+                  mensagem: 'Não foi possível carregar seus alunos.',
+                  aoTentar: () => tentarDeNovo(ref, [alunosProvider]),
+                ),
           data: (alunos) => alunos.isEmpty
               ? EstadoVazio(
                   icone: LucideIcons.users,
