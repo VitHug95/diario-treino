@@ -497,7 +497,7 @@ class _FormularioState extends ConsumerState<_Formulario> {
         // Treino livre com "Salvar também como ficha": cria a ficha com os
         // exercícios realizados. Falha aqui não derruba o registro da sessão,
         // que já foi salva — avisa e segue.
-        if (_treinoLivre && _salvarComoFicha) {
+        if (_treinoLivre && _salvarComoFicha && !_planoEmUsoDoProfessor()) {
           await _criarFichaDoTreino();
         }
 
@@ -538,6 +538,11 @@ class _FormularioState extends ConsumerState<_Formulario> {
       _erro('Treino salvo, mas não deu para criar a ficha: ${e.mensagem}');
     }
   }
+
+  /// O plano em uso é do professor (somente leitura)? Sem a lista ainda (ou com
+  /// erro), falso: vale o comportamento de antes e o servidor continua barrando.
+  bool _planoEmUsoDoProfessor() =>
+      ref.read(planosProvider).value?.any((p) => p.emUso && p.somenteLeitura) ?? false;
 
   /// Diálogo simples para o nome da nova ficha. Nulo = cancelou.
   Future<String?> _pedirNomeDaFicha() async {
@@ -589,6 +594,10 @@ class _FormularioState extends ConsumerState<_Formulario> {
   @override
   Widget build(BuildContext context) {
     final cores = AppColors.of(context);
+    // Treino livre: a ficha nova iria para o plano em uso. Se ele é do
+    // professor, a API recusa (regra do autor), então a opção nem aparece.
+    final planoEmUsoDoProfessor = _treinoLivre &&
+        (ref.watch(planosProvider).value?.any((p) => p.emUso && p.somenteLeitura) ?? false);
 
     return PopScope(
       // Em andamento, intercepta a saída para oferecer finalizar/continuar/
@@ -657,7 +666,14 @@ class _FormularioState extends ConsumerState<_Formulario> {
                   alignLabelWithHint: true,
                 ),
               ),
-              if (_treinoLivre) ...[
+              if (_treinoLivre && planoEmUsoDoProfessor) ...[
+                const SizedBox(height: AppSpacing.x8),
+                Text(
+                  'O plano em uso é do seu professor, então este treino não vira ficha. '
+                  'Para guardar como ficha, use um plano seu.',
+                  style: AppText.bodyS.copyWith(color: cores.textSecondary),
+                ),
+              ] else if (_treinoLivre) ...[
                 const SizedBox(height: AppSpacing.x8),
                 CheckboxListTile(
                   contentPadding: EdgeInsets.zero,
