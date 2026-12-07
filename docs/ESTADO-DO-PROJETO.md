@@ -233,6 +233,9 @@ As PBIs 57 a 72 não mudaram o esquema; a PBI-77 trouxe a migration de reparo
   O mesmo job roda `alvos_ficha_pbi100_test.dart` (PBI-100): salvar os alvos e
   voltar à ficha mostra o valor novo na hora; e `bloco_ao_vivo_pbi102_test.dart`
   (PBI-102), com `TREINO_AO_VIVO` ligado: duas rodadas de um bloco e o salvar.
+  Cada `flutter drive` (alvo e retry) entra com uma conta nova: o CI passa um
+  `E2E_EMAIL` único por `--dart-define`, então nenhum alvo depende do que outro
+  ou uma tentativa anterior deixou no banco.
 - **Back:** unitários (acesso, catálogo, planejamento, "manter na ficha") e
   integração com Testcontainers (Postgres real) para controle de acesso, esquema,
   catálogo, fichas, planos, sessões, progresso e "manter na ficha".
@@ -385,9 +388,7 @@ conjugados) estão na `main`, com as PBIs 95 e 96 (fecham o E12) e a PBI-104
    (consulta por CPF) ficam para depois, se os prints/páginas permitirem.
 
 **Técnico (sem bloqueio)**
-8. E2E: deixar os fluxos independentes do banco de uma execução anterior (o
-   retry do CI roda no mesmo banco).
-9. Teto do descanso nos alvos do exercício (hoje só ≥ 0; o bloco usa 0 a 600),
+8. Teto do descanso nos alvos do exercício (hoje só ≥ 0; o bloco usa 0 a 600),
    depois de ver se há dado acima de 600 em produção.
 
 **Depois**

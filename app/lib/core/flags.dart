@@ -27,3 +27,10 @@ const String authEmulatorHost =
 /// Porta do Auth Emulator (padrão 9099, a do Firebase Emulator Suite).
 const int authEmulatorPorta =
     int.fromEnvironment('AUTH_EMULATOR_PORT', defaultValue: 9099);
+
+/// E-mail da conta que o E2E cria e usa no Auth Emulator. O CI passa um e-mail
+/// novo a cada `flutter drive` (`--dart-define=E2E_EMAIL=...`), então cada alvo
+/// e cada retry começam com uma conta vazia, sem depender do que uma execução
+/// anterior deixou no banco. Sem o define, usa o usuário fixo de sempre.
+const String e2eEmail =
+    String.fromEnvironment('E2E_EMAIL', defaultValue: 'e2e@teste.local');

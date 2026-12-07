@@ -59,11 +59,12 @@ Future<void> main() async {
 }
 
 /// Login automático do E2E (PBI-26), usado só com o Firebase Auth Emulator.
-/// Tenta entrar com um usuário fixo de teste; se ele ainda não existe no
-/// emulador, cria e entra. Qualquer falha é apenas registrada (o app abre na
-/// tela de login e o teste falha de forma visível) — nunca derruba o boot.
+/// Tenta entrar com o usuário de teste (`E2E_EMAIL`, um por execução no CI);
+/// se ele ainda não existe no emulador, cria e entra. Qualquer falha é apenas
+/// registrada (o app abre na tela de login e o teste falha de forma visível) —
+/// nunca derruba o boot.
 Future<void> _autenticarParaE2E() async {
-  const email = 'e2e@teste.local';
+  const email = e2eEmail;
   const senha = 'Teste@12345';
   final auth = FirebaseAuth.instance;
   try {
