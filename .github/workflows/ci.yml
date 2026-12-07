@@ -213,7 +213,12 @@ jobs:
           # é publicado no artefato — assim a falha é inspecionável sem precisar
           # copiar o log do job. O exit code é o do flutter drive, não do tee.
           set -o pipefail
+          # Conta nova a cada drive (alvo e retry): o banco é o mesmo entre as
+          # tentativas, então nenhum alvo pode depender do que outro deixou
+          # (ex.: o "Primeiro acesso" do PBI-26 só aparece em conta vazia).
           rodar_drive() {
+            local email="e2e-$(date +%s%N)@teste.local"
+            echo "E2E_EMAIL=$email" | tee -a "$RUNNER_TEMP/drive.log"
             flutter drive \
               --driver=test_driver/integration_test.dart \
               --target="$1" \
@@ -225,6 +230,7 @@ jobs:
               --dart-define=USE_AUTH_EMULATOR=true \
               --dart-define=AUTH_EMULATOR_HOST=127.0.0.1 \
               --dart-define=AUTH_EMULATOR_PORT=9099 \
+              --dart-define=E2E_EMAIL="$email" \
               2>&1 | tee -a "$RUNNER_TEMP/drive.log"
           }
           # Bloqueante com 1 retry: um flake transitório (boot do emulador/API,
