@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
+import '../../core/dados/invalidacao.dart';
 import '../../core/rotas/app_router.dart';
 import '../../shared/acoes_cabecalho.dart';
 import '../../shared/botao_tracejado.dart';
@@ -307,8 +308,14 @@ class _ListaExerciciosFicha extends ConsumerWidget {
 
   /// Espera a ficha recarregada. Quem grava ([fichasComandosProvider]) já
   /// avisou a ficha, o plano e o rascunho do registro (PBI-70).
-  Future<void> _esperarFicha(WidgetRef ref) =>
-      ref.read(fichaDetalheProvider(treinoId).future);
+  /// Se a releitura falhar, a própria lista mostra "Tentar de novo".
+  Future<void> _esperarFicha(WidgetRef ref) async {
+    try {
+      await ref.read(fichaDetalheProvider(treinoId).future);
+    } on Object {
+      // A lista mostra o erro.
+    }
+  }
 
   /// Seletor com vários exercícios (PBI-49): adiciona na ordem escolhida. Se
   /// algum falhar, os outros ficam e o aviso diz quais não entraram.
@@ -372,11 +379,18 @@ class _ListaExerciciosFicha extends ConsumerWidget {
     // Exercício saiu da ficha nesse meio-tempo: nada a editar.
     if (atual == null) return;
 
-    await Navigator.of(context).push<ResultadoAlvos>(
+    final resultado = await Navigator.of(context).push<ResultadoAlvos>(
       MaterialPageRoute(
         builder: (_) => EditarAlvosScreen(treinoId: treinoId, exercicio: atual),
       ),
     );
+    // PBI-107, rede de segurança: a tela de alvos já fecha com a ficha
+    // relida, mas ao voltar de uma gravação a ficha busca de novo a própria
+    // leitura. Custa um GET e não depende de a ficha "acordar" a tempo.
+    // Enquanto relê, a lista continua com o dado que já tem.
+    if (resultado != null && context.mounted) {
+      tentarDeNovo(ref, [fichaDetalheProvider(treinoId)]);
+    }
   }
 
   /// Reordena por item (PBI-101): o bloco se move inteiro, então a lista

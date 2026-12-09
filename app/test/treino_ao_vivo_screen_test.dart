@@ -396,6 +396,9 @@ void main() {
     expect(find.bySemanticsLabel('1 de 2 séries feitas'), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('^Tempo de treino')), findsOneWidget);
     expect(find.text('Adicionar exercício fora da ficha'), findsOneWidget);
+    // PBI-107: o botão tracejado aciona também pela semântica.
+    expect(tester.getSemantics(find.bySemanticsLabel('Adicionar exercício fora da ficha')),
+        containsSemantics(isButton: true, hasTapAction: true));
     // Barra empilhada: Finalizar acima de Descartar.
     expect(tester.getTopLeft(find.text('FINALIZAR TREINO')).dy,
         lessThan(tester.getTopLeft(find.text('Descartar treino')).dy));

@@ -221,7 +221,7 @@ As PBIs 57 a 72 não mudaram o esquema; a PBI-77 trouxe a migration de reparo
 
 ## 7. Testes e CI
 
-- **Front (widget):** 633 testes em `app/test/` (rodam no `flutter test`,
+- **Front (widget):** 641 testes em `app/test/` (rodam no `flutter test`,
   headless, com as bordas fakeadas; backend: 197 unitários e 315 de integração), incluindo o fluxo de registro com o app inteiro,
   o teste de um `ProviderScope` só para a invalidação e o teste de arquitetura.
 - **E2E (PBI-26):** `app/integration_test/fluxo_pbi26_test.dart` — dirige a árvore de
@@ -260,7 +260,7 @@ As PBIs 57 a 72 não mudaram o esquema; a PBI-77 trouxe a migration de reparo
   como a zona é definida (FC, pace ou percepção).
 - **E12 · Corpo e medidas (PBI-91 a 98):** completo. A PBI-91 (back, `/me/medidas`, #137), a PBI-92 (app das medidas, #138), a PBI-93 (dados corporais e TMB, #139), a PBI-94 (gráfico de evolução, #140), a PBI-98 (TMB informada, #142) e as PBIs 95 e 96 (compartilhar com o educador). Nas 95 e 96, as perguntas 1 e 2 do PO foram **assumidas** (todos os educadores com vínculo ativo; dois cadeados) e falta ele confirmar.
 - **E13 · Exercícios conjugados (PBI-101 a 103):** entregue (#144 a #147). Falta o PO conferir as telas (não houve protótipo) e as interpretações registradas no BACKLOG.
-- **PBI-100** (ficha com o valor antigo): não reproduzida; endurecida com `no-store` (#143). Falta conferir no Safari do iPhone.
+- **PBI-107** (reabre a PBI-100): a tela de alvos só fecha com a ficha relida, e o `BotaoTracejado` ("Nova ficha") aciona também pela semântica e cobre o botão inteiro. A causa do "Nova ficha" não foi encontrada no Chrome. Falta o PO conferir no aparelho dele e dizer em qual navegador o erro aparecia.
 - **Épicos futuros:** E8 a E11 (ver [BACKLOG](BACKLOG.md), seção 9), incluindo
   publicação na Google Play (E10).
 
@@ -370,8 +370,10 @@ conjugados) estão na `main`, com as PBIs 95 e 96 (fecham o E12) e a PBI-104
    histórico) e confirmar as interpretações do épico (seção 8). As telas foram
    feitas sem protótipo, seguindo o design system.
 2. **Ajuste do "X" (#148):** avisar o PO de que a regra da PBI-35 mudou.
-3. **PBI-100:** conferir no Safari do iPhone. Se o valor antigo continuar,
-   reler a ficha à força ao voltar da tela de alvos.
+3. **PBI-107 (reabre a PBI-100):** testar no aparelho do PO o "Nova ficha" e o
+   salvar dos alvos (1 → 4 → 5 séries) e dizer em qual navegador e aparelho os
+   bugs apareciam. Se o "Nova ficha" continuar sem responder, mandar um print e,
+   se der, a aba Rede.
 4. **E12 · PBIs 95 e 96:** confirmar as respostas assumidas para as perguntas 1
    e 2 (todos os educadores com vínculo ativo; dois cadeados) e conferir as telas
    "Compartilhar com o educador" e "Corpo" do aluno nos dois temas.

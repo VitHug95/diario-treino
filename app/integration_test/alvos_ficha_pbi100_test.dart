@@ -1,8 +1,9 @@
-// E2E da PBI-100: salvar os alvos de um exercício e voltar à ficha mostra o
-// valor novo na hora, contra a stack real (Postgres + API + Auth Emulator) num
-// navegador de verdade. Monta o plano, a ficha e o exercício pela API (pelos
-// comandos do próprio app) e exerce a parte que importa pela interface:
-// ficha → alvos → +3 séries → SALVAR → ficha.
+// E2E da PBI-100 e da PBI-107: salvar os alvos de um exercício mostra o valor
+// novo na ficha logo que a tela de alvos fecha, e o "Nova ficha" do plano
+// responde a um toque no centro, contra a stack real (Postgres + API + Auth
+// Emulator) num navegador de verdade. Monta o plano, a ficha e o exercício
+// pela API (pelos comandos do próprio app) e exerce a parte que importa pela
+// interface: ficha → alvos → +3 séries → SALVAR → ficha → plano → Nova ficha.
 //
 // Mesmo comando do job `e2e`, trocando o --target:
 //   flutter drive --driver=test_driver/integration_test.dart \
@@ -10,8 +11,11 @@
 import 'package:diario_treino/app.dart';
 import 'package:diario_treino/core/rotas/app_router.dart';
 import 'package:diario_treino/features/catalogo/catalogo_repository.dart';
+import 'package:diario_treino/features/fichas/editar_alvos_screen.dart';
 import 'package:diario_treino/features/fichas/fichas_comandos.dart';
+import 'package:diario_treino/features/fichas/fichas_screen.dart';
 import 'package:diario_treino/main.dart' as app;
+import 'package:diario_treino/shared/botao_tracejado.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -27,6 +31,13 @@ void main() {
     binding.reportData = {'passos': passos};
   }
 
+  List<String> textos(WidgetTester tester) => tester
+      .widgetList<Text>(find.byType(Text))
+      .map((t) => t.data)
+      .whereType<String>()
+      .where((s) => s.trim().isNotEmpty)
+      .toList();
+
   Future<void> esperarPor(
     WidgetTester tester,
     Finder condicao, {
@@ -37,19 +48,58 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       if (condicao.evaluate().isNotEmpty) return;
     }
-    final textos =
-        tester
-            .widgetList<Text>(find.byType(Text))
-            .map((t) => t.data)
-            .where((s) => s != null && s.trim().isNotEmpty)
-            .toList();
-    passo('TIMEOUT ${descricao ?? condicao}: $textos');
+    final vistos = textos(tester);
+    passo('TIMEOUT ${descricao ?? condicao}: $vistos');
     fail(
-      'Tempo esgotado esperando por: ${descricao ?? condicao}.\nTextos: $textos',
+      'Tempo esgotado esperando por: ${descricao ?? condicao}.\nTextos: $vistos',
     );
   }
 
-  testWidgets('PBI-100: salvar 4 séries e voltar à ficha mostra "4 séries"', (
+  /// A tela de alvos começou a fechar (deixou de ser a rota do topo)? A partir
+  /// daí a ficha já aparece por baixo, na animação de saída.
+  bool alvosFechando() {
+    final tela = find.byType(EditarAlvosScreen).evaluate();
+    if (tela.isEmpty) return true;
+    return !(ModalRoute.of(tela.first)?.isCurrent ?? false);
+  }
+
+  /// Toca em SALVAR e, assim que a tela de alvos começa a fechar, confere a
+  /// ficha SEM esperar a rede (PBI-107): o valor novo já tem de estar lá.
+  Future<void> salvarEConferir(WidgetTester tester, String esperado, String rotulo) async {
+    // A lista é preguiçosa: rola até o SALVAR ser construído.
+    await tester.scrollUntilVisible(
+      find.text('SALVAR'),
+      300,
+      scrollable: find
+          .ancestor(of: find.text('Séries'), matching: find.byType(Scrollable))
+          .first,
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    passo('tocando SALVAR ($rotulo)');
+    await tester.tap(find.text('SALVAR'));
+    for (var i = 0; i < 300 && !alvosFechando(); i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(alvosFechando(), isTrue, reason: 'a tela de alvos não fechou ($rotulo)');
+    await tester.pump(); // primeiro frame com a ficha por baixo
+
+    // Só os textos da ficha: o resumo da tela de alvos também diz "N séries".
+    final naFicha = tester
+        .widgetList<Text>(find.descendant(
+            of: find.byType(FichasScreen), matching: find.byType(Text)))
+        .map((t) => t.data ?? '')
+        .where((s) => s.contains('série'))
+        .toList();
+    passo('$rotulo, ao fechar: $naFicha');
+    expect(
+      naFicha.any((s) => s.contains(esperado)),
+      isTrue,
+      reason: 'ao fechar a tela de alvos, a ficha estava com o valor antigo: $naFicha',
+    );
+    await tester.pump(const Duration(milliseconds: 600)); // fim da animação
+  }
+
+  testWidgets('PBI-100/107: alvos novos na ficha ao fechar e "Nova ficha" pelo centro', (
     tester,
   ) async {
     await app.main();
@@ -95,7 +145,7 @@ void main() {
       descricao: 'convite a definir alvos',
     );
 
-    // Alvos: +3 séries e SALVAR.
+    // 1ª rodada: +3 séries e SALVAR.
     await tester.tap(find.text(exercicio.nome));
     await esperarPor(
       tester,
@@ -106,45 +156,9 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Mais uma série'));
       await tester.pump(const Duration(milliseconds: 200));
     }
-    // A lista é preguiçosa: rola até o SALVAR ser construído.
-    await tester.scrollUntilVisible(
-      find.text('SALVAR'),
-      300,
-      scrollable:
-          find
-              .ancestor(
-                of: find.text('Séries'),
-                matching: find.byType(Scrollable),
-              )
-              .first,
-    );
-    await tester.pump(const Duration(milliseconds: 300));
-    passo('tocando SALVAR');
-    await tester.tap(find.text('SALVAR'));
+    await salvarEConferir(tester, '4 séries', '1a volta');
 
-    // De volta à ficha: tem de mostrar 4, sem sair e voltar.
-    await esperarPor(
-      tester,
-      find.text(exercicio.nome),
-      descricao: 'de volta à ficha',
-    );
-    await tester.pump(
-      const Duration(seconds: 3),
-    ); // tempo de sobra para a recarga
-    final textos =
-        tester
-            .widgetList<Text>(find.byType(Text))
-            .map((t) => t.data ?? '')
-            .where((s) => s.contains('série'))
-            .toList();
-    passo('1a volta: $textos');
-    expect(
-      find.textContaining('4 séries'),
-      findsOneWidget,
-      reason: 'a ficha ficou com o valor antigo: $textos',
-    );
-
-    // 2ª rodada, com alvos já existentes (o caso do PO: "1 série" -> "N séries"):
+    // 2ª rodada, com alvos já existentes (o caso do PO: "4" -> "5"):
     // reabre, sobe para 5 e salva de novo.
     await tester.tap(find.text(exercicio.nome));
     await esperarPor(
@@ -154,37 +168,37 @@ void main() {
     );
     await tester.tap(find.bySemanticsLabel('Mais uma série'));
     await tester.pump(const Duration(milliseconds: 200));
-    // A lista é preguiçosa: rola até o SALVAR ser construído.
-    await tester.scrollUntilVisible(
-      find.text('SALVAR'),
-      300,
-      scrollable:
-          find
-              .ancestor(
-                of: find.text('Séries'),
-                matching: find.byType(Scrollable),
-              )
-              .first,
-    );
-    await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(find.text('SALVAR'));
+    await salvarEConferir(tester, '5 séries', '2a volta');
+
+    // PBI-107: de volta ao plano, toca no CENTRO do "Nova ficha" por
+    // coordenada (foi esse toque que falhou para o PO), cria a ficha "B" e
+    // vê o aviso.
+    router.pop();
+    final botao = find.widgetWithText(BotaoTracejado, 'Nova ficha');
+    await esperarPor(tester, botao, descricao: '"Nova ficha" no plano');
+    await tester.ensureVisible(botao);
+    await tester.pump(const Duration(milliseconds: 500));
+    final centro = tester.getCenter(botao);
+    passo('tocando o centro do "Nova ficha" em $centro');
+    await tester.tapAt(centro);
     await esperarPor(
       tester,
-      find.text(exercicio.nome),
-      descricao: 'de volta à ficha (2ª vez)',
+      find.byType(AlertDialog),
+      tentativas: 10,
+      descricao: 'diálogo da nova ficha',
     );
-    await tester.pump(const Duration(seconds: 3));
-    final textos2 =
-        tester
-            .widgetList<Text>(find.byType(Text))
-            .map((t) => t.data ?? '')
-            .where((s) => s.contains('série'))
-            .toList();
-    passo('2a volta: $textos2');
-    expect(
-      find.textContaining('5 séries'),
-      findsOneWidget,
-      reason: 'a ficha ficou com o valor antigo: $textos2',
+    await tester.enterText(
+      find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField)).first,
+      'B',
     );
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.tap(find.descendant(
+        of: find.byType(AlertDialog), matching: find.widgetWithText(FilledButton, 'Salvar')));
+    await esperarPor(
+      tester,
+      find.textContaining('criada'),
+      descricao: 'aviso "Ficha criada"',
+    );
+    passo('aviso: ${textos(tester).where((s) => s.contains('criada')).toList()}');
   });
 }

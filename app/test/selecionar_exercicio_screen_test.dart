@@ -82,6 +82,9 @@ void main() {
     expect(find.text('Fechar'), findsNothing);
     expect(find.byTooltip('Voltar sem adicionar'), findsOneWidget);
     expect(find.text('Criar exercício novo'), findsOneWidget);
+    // PBI-107: o botão tracejado aciona também pela semântica.
+    expect(tester.getSemantics(find.bySemanticsLabel('Criar exercício novo')),
+        containsSemantics(isButton: true, hasTapAction: true));
     expect(tester.getTopLeft(find.text('Criar exercício novo')).dy,
         lessThan(tester.getTopLeft(find.text('Supino reto')).dy));
     // "Meu" e "músculo · forma de medir".
