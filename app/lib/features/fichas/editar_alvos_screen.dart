@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -162,6 +164,7 @@ class _EditarAlvosScreenState extends ConsumerState<EditarAlvosScreen> {
                 MarcadorRodada(rodada: e.key, marcador: e.value),
             ],
           );
+      await _esperarFichaRecarregada();
       if (mounted) Navigator.pop(context, ResultadoAlvos.salvo);
     } on FichasException catch (e) {
       _erro(e.mensagem);
@@ -186,6 +189,7 @@ class _EditarAlvosScreenState extends ConsumerState<EditarAlvosScreen> {
             treinoId: widget.treinoId,
             treinoExercicioId: widget.exercicio.id,
           );
+      await _esperarFichaRecarregada();
       if (mounted) Navigator.pop(context, ResultadoAlvos.removido);
     } on FichasException catch (e) {
       _erro(e.mensagem);
@@ -193,6 +197,36 @@ class _EditarAlvosScreenState extends ConsumerState<EditarAlvosScreen> {
       if (mounted) setState(() => _salvando = false);
     }
   }
+
+  /// PBI-107: o comando já avisou a ficha, mas a ficha está por baixo desta
+  /// tela e o Riverpod pausa quem não está visível: sem esperar aqui, ela só
+  /// relia ao reaparecer e mostrava o valor antigo até a resposta chegar.
+  /// Escutar a ficha daqui (tela visível) faz a releitura acontecer agora; a
+  /// tela fecha com a ficha já atualizada. Se a releitura falhar, fecha assim
+  /// mesmo: a gravação já aconteceu e a ficha mostra "Tentar de novo".
+  ///
+  /// Escuta em vez de ler o `.future`: basta a primeira resposta (dado ou
+  /// erro), sem depender de como o provider trata uma falha. O teto de tempo
+  /// é só para nunca prender a tela.
+  Future<void> _esperarFichaRecarregada() async {
+    final respondeu = Completer<void>();
+    final escuta = ref.listenManual<AsyncValue<TreinoDetalhe>>(
+      fichaDetalheProvider(widget.treinoId),
+      (_, estado) {
+        if ((!estado.isLoading || estado.hasError) && !respondeu.isCompleted) {
+          respondeu.complete();
+        }
+      },
+      fireImmediately: true,
+    );
+    try {
+      await respondeu.future.timeout(_tetoReleitura, onTimeout: () {});
+    } finally {
+      escuta.close();
+    }
+  }
+
+  static const _tetoReleitura = Duration(seconds: 15);
 
   void _erro(String msg) {
     if (!mounted) return;

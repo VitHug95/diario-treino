@@ -402,7 +402,12 @@ final planoDetalheProvider =
 );
 
 /// Detalhe de uma ficha (com os exercícios), por id.
+///
+/// Sem a releitura automática do Riverpod 3 depois de um erro (PBI-107): com
+/// ela, a ficha ficava girando o carregamento por várias tentativas antes de
+/// mostrar "Tentar de novo". Sem rede, o erro aparece na primeira falha.
 final fichaDetalheProvider =
     FutureProvider.autoDispose.family<TreinoDetalhe, String>(
   (ref, treinoId) => ref.watch(fichasRepositoryProvider).obterFicha(treinoId),
+  retry: (_, __) => null,
 );

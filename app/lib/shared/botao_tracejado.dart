@@ -17,36 +17,47 @@ class BotaoTracejado extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cores = AppColors.of(context);
+    // PBI-107: o nó de semântica é o próprio botão e tem a ação de toque. No
+    // web com a árvore de semântica ligada (ADR-07), o clique chega primeiro
+    // ao elemento `flt-semantics` do botão; com a ação, ele aciona `aoTocar`
+    // direto, sem depender de o toque ser repassado ao InkWell. Também serve
+    // ao leitor de tela.
+    // O InkWell é o mais externo e cobre o botão inteiro; a borda tracejada
+    // é desenhada dentro dele.
     return Semantics(
+      container: true,
       button: true,
       label: rotulo,
-      excludeSemantics: true,
-      child: SizedBox(
-        width: double.infinity,
-        height: AppSizes.touchMin,
-        child: CustomPaint(
-          painter: _BordaTracejada(cor: cores.lineDashed, raio: AppRadius.campoSerie),
-          child: Material(
-            type: MaterialType.transparency,
-            child: InkWell(
-              onTap: aoTocar,
-              borderRadius: BorderRadius.circular(AppRadius.campoSerie),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(LucideIcons.plus,
-                      size: AppSizes.iconeSm, color: cores.textStrong),
-                  const SizedBox(width: AppSpacing.x8),
-                  // Flexible: em 360 px com fonte grande, corta em vez de
-                  // estourar a linha.
-                  Flexible(
-                    child: Text(rotulo,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppText.bodyS.copyWith(
-                            fontWeight: FontWeight.w600, color: cores.textStrong)),
-                  ),
-                ],
+      onTap: aoTocar,
+      child: ExcludeSemantics(
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: aoTocar,
+            borderRadius: BorderRadius.circular(AppRadius.campoSerie),
+            child: SizedBox(
+              width: double.infinity,
+              height: AppSizes.touchMin,
+              child: CustomPaint(
+                painter:
+                    _BordaTracejada(cor: cores.lineDashed, raio: AppRadius.campoSerie),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(LucideIcons.plus,
+                        size: AppSizes.iconeSm, color: cores.textStrong),
+                    const SizedBox(width: AppSpacing.x8),
+                    // Flexible: em 360 px com fonte grande, corta em vez de
+                    // estourar a linha.
+                    Flexible(
+                      child: Text(rotulo,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppText.bodyS.copyWith(
+                              fontWeight: FontWeight.w600, color: cores.textStrong)),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
